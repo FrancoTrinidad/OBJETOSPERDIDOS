@@ -14,3 +14,4 @@ CREATE TABLE IF NOT EXISTS reportes (
 );
 CREATE INDEX IF NOT EXISTS reportes_ubicacion_idx ON reportes USING gist(ubicacion);
 \ir agregar_usuarios.sql
+\ir agregar_entrega.sql

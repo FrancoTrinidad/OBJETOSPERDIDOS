@@ -24,3 +24,7 @@ Los estilos están en css/, el cliente en js/, la API en php/, las sentencias SQ
 El registro usa una matrícula numérica seguida de @uagro.mx y una contraseña elegida para este tablero. Las cuentas son propias del proyecto. El registro comprueba el formato del correo. PHP guarda el hash de la contraseña y utiliza una sesión para identificar al autor de cada publicación.
 
 Las cuentas registradas pueden consultar los reportes. En el detalle de una publicación propia aparece **Eliminar mi publicación**. Los reportes anteriores a la migración conservan un autor nulo. La migración de una base existente está en `sql/agregar_usuarios.sql`.
+
+## Historial de entregas
+
+Desde el detalle de su propio reporte, el autor puede confirmar la entrega. El reporte aparece en Historial de entregas y conserva un marcador verde en el mapa durante una hora desde la entrega. PostgreSQL guarda la fecha en la misma fila mediante la columna entregado_en. La migración para bases existentes está en sql/agregar_entrega.sql.

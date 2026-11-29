@@ -6,6 +6,7 @@ const form = $("form");
 const editor = $("editor");
 const details = $("details");
 let reports = [];
+let enHistorial = false;
 let selectedType = "Todos";
 let pickMap, selectedPoint, pickMarker;
 
@@ -121,6 +122,65 @@ function objectPhoto(report) {
   img.loading = "lazy";
   return img;
 }
+function fechaEntrega(valor) {
+  return new Intl.DateTimeFormat("es-MX", {
+    timeZone: "America/Mexico_City",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(valor));
+}
+
+function accionEntrega(report) {
+  const zona = text("div", "", "accion-entrega");
+  const entregar = text("button", "Marcar como entregado", "primary");
+  zona.append(entregar);
+  entregar.onclick = () => {
+    const pregunta = text(
+      "p",
+      "¿Ya se entregó este objeto? El reporte pasará al historial.",
+    );
+    const confirmar = text("button", "Confirmar entrega", "primary");
+    const cancelar = text("button", "Cancelar");
+    const mensaje = text("p", "", "inline-error");
+    mensaje.setAttribute("role", "alert");
+    zona.replaceChildren(pregunta, confirmar, cancelar, mensaje);
+    cancelar.focus();
+    cancelar.onclick = () => {
+      zona.replaceChildren(entregar);
+      entregar.focus();
+    };
+    confirmar.onclick = async () => {
+      confirmar.disabled = cancelar.disabled = true;
+      confirmar.textContent = "Guardando…";
+      try {
+        const res = await fetch(api + "?id=" + encodeURIComponent(report.id), {
+          method: "PATCH",
+          headers: { "X-Tablero": "1" },
+        });
+        if (res.status === 401) {
+          mostrarAcceso();
+          return;
+        }
+        const resultado = await res.json();
+        if (!res.ok) throw Error(resultado.error);
+        details.close();
+        map.closePopup();
+        await refresh();
+        avisar(
+          "Entrega registrada",
+          "«" + report.nombre + "» ya está en el historial de entregas.",
+        );
+      } catch (err) {
+        mensaje.textContent = err.message || "No se pudo registrar la entrega.";
+      } finally {
+        confirmar.disabled = cancelar.disabled = false;
+        confirmar.textContent = "Confirmar entrega";
+      }
+    };
+  };
+  return zona;
+}
+
 function showDetail(report) {
   const body = $("detailbody");
   body.replaceChildren();
@@ -146,7 +206,18 @@ function showDetail(report) {
       .setContent(text("strong", report.nombre))
       .openOn(map);
   };
-  body.append(locate);
+  if (report.entregado_en) {
+    body.append(
+      text(
+        "p",
+        "Entregado el " + fechaEntrega(report.entregado_en),
+        "entrega-fecha",
+      ),
+    );
+  } else {
+    body.append(locate);
+    if (Number(report.propio)) body.append(accionEntrega(report));
+  }
   if (Number(report.propio)) {
     const eliminar = text("button", "Eliminar mi publicación", "eliminar");
     eliminar.onclick = () => confirmarBorrado(report);
@@ -154,9 +225,53 @@ function showDetail(report) {
   }
   details.showModal();
 }
+let temporizadorMarcadores;
+const duracionEntregadoMs = 60 * 60 * 1000;
+
+function renderMapa(reportesFiltrados) {
+  clearTimeout(temporizadorMarcadores);
+  markers.clearLayers();
+  if (enHistorial) return;
+
+  const ahora = Date.now();
+  let proximoVencimiento = Infinity;
+  for (const reporte of reportesFiltrados) {
+    const entregado = Boolean(reporte.entregado_en);
+    if (entregado) {
+      const vence =
+        new Date(reporte.entregado_en).getTime() + duracionEntregadoMs;
+      if (!(vence > ahora)) continue;
+      proximoVencimiento = Math.min(proximoVencimiento, vence);
+    }
+    const estilo = entregado
+      ? "delivered"
+      : reporte.tipo === "Perdido"
+        ? "lost"
+        : "";
+    const marcador = L.marker([reporte.lat, reporte.lng], {
+      title: reporte.nombre,
+      icon: L.divIcon({ className: "pin " + estilo, iconSize: [20, 20] }),
+    }).addTo(markers);
+    if (entregado) {
+      const estado = "Entregado el " + fechaEntrega(reporte.entregado_en);
+      marcador.bindTooltip(text("span", estado));
+      marcador
+        .getElement()
+        .setAttribute("aria-label", reporte.nombre + " · " + estado);
+    }
+    marcador.on("click", () => showDetail(reporte));
+  }
+  if (Number.isFinite(proximoVencimiento)) {
+    temporizadorMarcadores = setTimeout(
+      () => renderMapa(reportesFiltrados),
+      Math.max(0, proximoVencimiento - Date.now()),
+    );
+  }
+}
+
 function render() {
   const needle = $("search").value.trim().toLocaleLowerCase("es");
-  const visible = reports.filter(
+  const filtrados = reports.filter(
     (r) =>
       (selectedType === "Todos" || selectedType === r.tipo + "s") &&
       [r.nombre, r.lugar, r.descripcion]
@@ -164,19 +279,13 @@ function render() {
         .toLocaleLowerCase("es")
         .includes(needle),
   );
+  const visible = filtrados.filter(
+    (r) => Boolean(r.entregado_en) === enHistorial,
+  );
   $("count").value = visible.length;
-  markers.clearLayers();
+  renderMapa(filtrados);
   $("list").replaceChildren();
   for (const r of visible) {
-    const marker = L.marker([r.lat, r.lng], {
-      title: r.nombre,
-      alt: r.nombre,
-      icon: L.divIcon({
-        className: "pin " + (r.tipo === "Perdido" ? "lost" : ""),
-        iconSize: [20, 20],
-      }),
-    }).addTo(markers);
-    marker.on("click", () => showDetail(r));
     const row = text("button", "", "row");
     const summary = document.createElement("div");
     summary.append(
@@ -184,6 +293,14 @@ function render() {
       text("strong", r.nombre),
       text("span", r.lugar + " · " + dateLabel(r.fecha), "meta"),
     );
+    if (enHistorial)
+      summary.append(
+        text(
+          "span",
+          "Entregado el " + fechaEntrega(r.entregado_en),
+          "entrega-fecha",
+        ),
+      );
     row.append(
       Number(r.con_foto) ? objectPhoto(r) : text("span", "⌖", "thumb"),
       summary,
@@ -192,17 +309,26 @@ function render() {
     $("list").append(row);
   }
   if (!visible.length) {
+    const hayEnSeccion = reports.some(
+      (r) => Boolean(r.entregado_en) === enHistorial,
+    );
     const empty = text("div", "", "empty");
     empty.append(
       text(
         "strong",
-        reports.length ? "Sin coincidencias" : "Aún no hay reportes",
+        hayEnSeccion
+          ? "Sin coincidencias"
+          : enHistorial
+            ? "Aún no hay entregas"
+            : "Aún no hay reportes activos",
       ),
       text(
         "p",
-        reports.length
+        hayEnSeccion
           ? "Prueba con otro término o filtro."
-          : "Los objetos que se publiquen aparecerán aquí.",
+          : enHistorial
+            ? "Aquí aparecerán los objetos que sus autores marquen como entregados."
+            : "Los objetos que se publiquen aparecerán aquí.",
       ),
     );
     $("list").append(empty);
@@ -222,6 +348,7 @@ async function refresh() {
     render();
   } catch {
     loaded = false;
+    clearTimeout(temporizadorMarcadores);
     markers.clearLayers();
     $("count").value = "—";
     const msg = text("div", "", "empty");
@@ -264,6 +391,22 @@ function newReport(point) {
   $("coords").textContent = "Selecciona un punto.";
   if (point) selectPoint(point);
 }
+function cambiarVista(historial) {
+  enHistorial = historial;
+  $("historial").setAttribute("aria-pressed", String(historial));
+  $("activos").setAttribute("aria-pressed", String(!historial));
+  $("titulo-lista").textContent = historial
+    ? "Historial de entregas"
+    : "Tablón de reportes";
+  $("panel-mapa").hidden = historial;
+  $("panel-mapa").parentElement.classList.toggle("vista-historial", historial);
+  map.closePopup();
+  if (!historial) map.invalidateSize();
+  $("search").value = "";
+  $("filters").firstElementChild.click();
+}
+$("activos").onclick = () => cambiarVista(false);
+$("historial").onclick = () => cambiarVista(true);
 $("center").onclick = () => map.setView(campus, 17);
 $("new").onclick = () => newReport(null);
 $("usecenter").onclick = () => selectPoint(pickMap.getCenter());
@@ -311,8 +454,7 @@ form.onsubmit = async (e) => {
     const result = await res.json();
     if (!res.ok) throw Error(result.error || "No se pudo publicar.");
     editor.close();
-    $("search").value = "";
-    $("filters").firstElementChild.click();
+    cambiarVista(false);
     map.setView(selectedPoint, 17);
     avisar(
       "Reporte publicado",
@@ -352,6 +494,7 @@ function mostrarAcceso() {
   details.close();
   reports = [];
   loaded = false;
+  clearTimeout(temporizadorMarcadores);
   markers.clearLayers();
   $("list").replaceChildren();
   $("detailbody").replaceChildren();

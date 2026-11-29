@@ -32,6 +32,16 @@ try {
         }
         exit;
     }
+    if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
+        $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+        if (!$id) fail(422, 'Selecciona un reporte válido.');
+        $q = $db->prepare(file_get_contents(__DIR__ . '/../sql/entregar_reporte.sql'));
+        $q->execute([$id, $autor]);
+        $fechaEntrega = $q->fetchColumn();
+        if (!$fechaEntrega) fail(404, 'No puedes marcar este reporte como entregado.');
+        echo json_encode(['entregado_en' => $fechaEntrega]);
+        exit;
+    }
     if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
         $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
         if (!$id) fail(422, 'Selecciona un reporte válido.');
