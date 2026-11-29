@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Objetos perdidos · Ciudad Universitaria</title>
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="./css/tablero.css" />
+    <script src="./js/tema.js"></script>
+    <script defer src="./vendor/leaflet/leaflet.js"></script>
+    <script defer src="./js/tablero.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="./"
+          ><span class="brandmark" aria-hidden="true">CU</span> Comunidad
+          universitaria</a
+        ><span class="campus">Ciudad Universitaria · Chilpancingo</span>
+        <button type="button" id="tema" aria-pressed="false">
+          Tema oscuro
+        </button>
+        <button id="salir" type="button" hidden>Cerrar sesión</button>
+      </div>
+    </header>
+    <section id="acceso" aria-labelledby="titulo-acceso" hidden>
+      <div class="panel">
+        <h1 id="titulo-acceso">Iniciar sesión</h1>
+        <form id="form-cuenta">
+          <label
+            >Correo institucional<input
+              type="email"
+              name="correo"
+              autocomplete="username"
+              placeholder="Matrícula@uagro.mx"
+              required
+              maxlength="254"
+          /></label>
+          <label
+            >Contraseña<input
+              type="password"
+              name="clave"
+              autocomplete="current-password"
+              required
+          /></label>
+          <p id="mensaje-cuenta" role="alert"></p>
+          <button type="submit" class="primary">Entrar</button>
+          <button id="cambiar-acceso" type="button">Registrarme</button>
+        </form>
+      </div>
+    </section>
+    <main id="tablero" hidden>
+      <div class="intro">
+        <div>
+          <h1>Objetos perdidos</h1>
+          <p>Consulta o reporta un objeto perdido o encontrado en el campus.</p>
+        </div>
+        <button class="primary" id="new">＋ Nuevo reporte</button>
+      </div>
+      <div class="workspace">
+        <section class="panel reports">
+          <div class="panelhead">
+            <div>
+              <h2>Tablón de reportes</h2>
+            </div>
+            <output id="count">…</output>
+          </div>
+          <div class="tools">
+            <input
+              id="search"
+              type="search"
+              placeholder="Buscar objeto o lugar"
+              aria-label="Buscar objeto o lugar"
+            />
+            <div id="filters" aria-label="Tipo de reporte">
+              <button aria-pressed="true">Todos</button
+              ><button aria-pressed="false">Perdidos</button
+              ><button aria-pressed="false">Encontrados</button>
+            </div>
+          </div>
+          <div id="list" aria-live="polite"></div>
+        </section>
+        <section class="panel">
+          <div class="panelhead">
+            <div>
+              <h2>Mapa del campus</h2>
+            </div>
+            <button id="center" title="Centrar en Ciudad Universitaria">
+              Centrar mapa
+            </button>
+          </div>
+          <div id="map" aria-label="Mapa interactivo de reportes"></div>
+          <div class="mapfoot">
+            <span><i></i>Encontrado</span
+            ><span><i class="amber"></i>Perdido</span>
+          </div>
+          <p class="hint">Toca el mapa para reportar un objeto en ese punto.</p>
+        </section>
+      </div>
+      <aside id="notice" class="notice-card" hidden>
+        <span class="notice-icon" aria-hidden="true"></span>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <strong id="notice-title"></strong>
+          <p id="notice-body"></p>
+        </div>
+        <button type="button" id="dismiss-notice" aria-label="Cerrar aviso">
+          ×
+        </button>
+      </aside>
+    </main>
+    <dialog id="editor">
+      <div class="modalhead">
+        <h2>Nuevo reporte</h2>
+        <button type="button" data-close aria-label="Cerrar">×</button>
+      </div>
+      <form id="form">
+        <div class="pair">
+          <label
+            >Tipo de reporte<select name="tipo">
+              <option>Perdido</option>
+              <option>Encontrado</option>
+            </select></label
+          ><label
+            >Fecha del suceso<input type="date" name="fecha" required
+          /></label>
+        </div>
+        <label
+          >Objeto<input
+            name="nombre"
+            required
+            maxlength="90"
+            placeholder="Ej. Termo verde"
+        /></label>
+        <label
+          >Descripción<textarea
+            name="descripcion"
+            required
+            maxlength="1200"
+            rows="3"
+            placeholder="Incluye detalles que ayuden a reconocerlo y dónde preguntar por él."
+          ></textarea></label
+        ><label
+          >Foto opcional · JPG, PNG o WebP, hasta 5 MB<input
+            type="file"
+            name="foto"
+            accept="image/jpeg,image/png,image/webp"
+        /></label>
+        <h3>Lugar del suceso</h3>
+        <label
+          >Lugar de referencia<input
+            name="lugar"
+            required
+            maxlength="100"
+            placeholder="Ej. Cafetería de Ingeniería" /></label
+        ><label>Ubicación en el mapa</label>
+        <div id="pick" aria-label="Seleccionar ubicación del objeto"></div>
+        <div class="pickrow">
+          <span id="coords" aria-live="polite">Selecciona un punto.</span
+          ><button id="usecenter" type="button">Usar centro del mapa</button>
+        </div>
+        <h3>Contacto</h3>
+        <label
+          >Teléfono opcional<input
+            type="tel"
+            name="telefono"
+            autocomplete="tel"
+            maxlength="24"
+            placeholder="Ej. 747 123 4567"
+            aria-describedby="ayuda-tel"
+        /></label>
+        <p id="ayuda-tel">
+          Si lo agregas, quienes consulten el reporte podrán llamarte.
+        </p>
+        <p id="error" role="alert"></p>
+        <button class="primary" type="submit">Publicar reporte</button>
+      </form>
+    </dialog>
+    <dialog id="details">
+      <div class="modalhead">
+        <h2>Detalle del reporte</h2>
+        <button data-close aria-label="Cerrar">×</button>
+      </div>
+      <article id="detailbody"></article>
+    </dialog>
+    <dialog
+      id="confirmar-borrado"
+      aria-labelledby="borrar-titulo"
+      aria-describedby="borrar-descripcion"
+    >
+      <div class="confirm-content">
+        <span class="delete-icon" aria-hidden="true"
+          ><svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6" /></svg
+        ></span>
+        <h2 id="borrar-titulo">¿Eliminar publicación?</h2>
+        <p id="borrar-descripcion"></p>
+        <div class="report-preview">
+          <strong id="borrar-nombre"></strong><span id="borrar-lugar"></span>
+        </div>
+        <p id="borrar-error" class="inline-error" role="alert"></p>
+      </div>
+      <div class="confirm-actions">
+        <button type="button" id="cancelar-borrado" autofocus>
+          Conservar reporte</button
+        ><button type="button" class="primary" id="ejecutar-borrado">
+          Eliminar publicación
+        </button>
+      </div>
+    </dialog>
+  </body>
+</html>

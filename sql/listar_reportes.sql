@@ -1,0 +1,1 @@
+SELECT (autor_id = ?)::int AS propio,id,tipo,nombre,lugar,fecha,telefono,descripcion,ST_Y(ubicacion) AS lat,ST_X(ubicacion) AS lng,(foto IS NOT NULL)::int AS con_foto FROM reportes ORDER BY creado DESC,id DESC;
